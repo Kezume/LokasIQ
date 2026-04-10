@@ -1,49 +1,69 @@
-import { createBrowserRouter } from "react-router";
-import LandingPage from "./pages/LandingPage";
-import Dashboard from "./pages/Dashboard";
-import NewAnalysis from "./pages/NewAnalysis";
-import AnalysisResult from "./pages/AnalysisResult";
-import CompareLocations from "./pages/CompareLocations";
-import Riwayat from "./pages/Riwayat";
-import Billing from "./pages/Billing";
-import Pengaturan from "./pages/Pengaturan";
-import DashboardLayout from "./components/DashboardLayout";
+import { createBrowserRouter } from 'react-router';
+import LandingPage from './pages/LandingPage';
+import Dashboard from './pages/Dashboard';
+import NewAnalysis from './pages/NewAnalysis';
+import AnalysisResult from './pages/AnalysisResult';
+import CompareLocations from './pages/CompareLocations';
+import Riwayat from './pages/Riwayat';
+import Billing from './pages/Billing';
+import Pengaturan from './pages/Pengaturan';
+import DashboardLayout from './components/DashboardLayout';
+import LoginPage from './pages/auth/LoginPage';
+import RegisterPage from './pages/auth/RegisterPage';
+import AuthCallback from './pages/auth/AuthCallback';
+import ProtectedRoute from './components/ProtectedRoute';
 
 export const router = createBrowserRouter([
   {
-    path: "/",
+    path: '/',
     Component: LandingPage,
   },
   {
-    path: "/app",
-    Component: DashboardLayout,
+    path: '/login',
+    Component: LoginPage,
+  },
+  {
+    path: '/register',
+    Component: RegisterPage,
+  },
+  {
+    path: '/auth/callback',
+    Component: AuthCallback,
+  },
+  {
+    path: '/app',
+    element: (
+      <ProtectedRoute>
+        <DashboardLayout />
+      </ProtectedRoute>
+    ),
     children: [
       {
         index: true,
         Component: Dashboard,
       },
       {
-        path: "analisis-baru",
+        path: 'analisis-baru',
         Component: NewAnalysis,
       },
       {
-        path: "hasil/:id",
+        path: 'hasil/:id',
         Component: AnalysisResult,
       },
       {
-        path: "riwayat",
+        path: 'riwayat',
         Component: Riwayat,
       },
       {
-        path: "perbandingan",
+        path: 'perbandingan',
         Component: CompareLocations,
       },
       {
-        path: "billing",
+        path: 'billing',
         Component: Billing,
       },
       {
-        path: "pengaturan",
+        path: 'pengaturan',
         Component: Pengaturan,
       },
     ],

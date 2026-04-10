@@ -112,8 +112,6 @@ const NewAnalysis = () => {
 
     setLoading(true);
 
-    setLoading(true);
-
     try {
       const payload = {
         business_type: businessType,
