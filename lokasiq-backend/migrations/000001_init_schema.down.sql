@@ -1,0 +1,7 @@
+DROP TABLE IF EXISTS competitors_cache;
+DROP TABLE IF EXISTS invoices;
+DROP TABLE IF EXISTS analyses;
+DROP TABLE IF EXISTS users;
+
+DROP EXTENSION IF EXISTS "postgis";
+DROP EXTENSION IF EXISTS "uuid-ossp";
