@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 )
 
+// SetupRoutes initializes all application routes and their dependencies.
 func SetupRoutes(r *gin.Engine, db *gorm.DB, redisClient *redis.Client) {
 	// Repositories
 	userRepo := repository.NewPostgresUserRepository(db)
@@ -26,30 +27,32 @@ func SetupRoutes(r *gin.Engine, db *gorm.DB, redisClient *redis.Client) {
 	paymentHandler := handlers.NewPaymentHandler(paymentService)
 	analysisHandler := handlers.NewAnalysisHandler(analysisService)
 
-	// Webhooks (No Auth Required)
+	// Webhooks (no auth required)
 	r.POST("/api/v1/payments/notification", paymentHandler.MidtransNotification)
 
 	// API v1 group
 	v1 := r.Group("/api/v1")
 	{
-		// Auth routes
+		// Auth routes (public)
 		auth := v1.Group("/auth")
 		{
 			auth.POST("/register", authHandler.Register)
 			auth.POST("/login", authHandler.Login)
+			auth.GET("/google", authHandler.GoogleLogin)
+			auth.GET("/google/callback", authHandler.GoogleCallback)
 		}
 
-		// Protected routes
+		// Protected routes (require JWT)
 		protected := v1.Group("/")
 		protected.Use(middlewares.AuthMiddleware())
 		{
 			// User
 			protected.GET("/user/me", authHandler.GetMe)
-			
+
 			// Payment / Subscription
 			protected.POST("/subscribe", paymentHandler.CreateInvoice)
-			
-			// Location Analysis mapped with Rate Limiter
+
+			// Location Analysis with optional Rate Limiter
 			analysis := protected.Group("/analysis")
 			if redisClient != nil {
 				analysis.Use(middlewares.RateLimiterMiddleware(redisClient))

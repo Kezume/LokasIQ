@@ -9,6 +9,8 @@ import (
 type AuthService interface {
 	Register(ctx context.Context, req *RegisterRequest) (*domain.User, error)
 	Login(ctx context.Context, email, password string) (string, *domain.User, error)
+	LoginWithGoogle(ctx context.Context, code string) (string, *domain.User, error)
+	GetGoogleAuthURL() string
 	GetMe(ctx context.Context, userID string) (*domain.User, error)
 }
 

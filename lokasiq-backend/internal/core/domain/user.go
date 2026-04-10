@@ -10,8 +10,10 @@ import (
 type User struct {
 	ID           uuid.UUID `gorm:"type:uuid;default:uuid_generate_v4();primaryKey" json:"id"`
 	Email        string    `gorm:"type:varchar(255);uniqueIndex;not null" json:"email"`
-	PasswordHash string    `gorm:"type:varchar(255);not null" json:"-"`
+	PasswordHash *string   `gorm:"type:varchar(255)" json:"-"` // nullable for Google OAuth users
 	FullName     string    `gorm:"type:varchar(255)" json:"full_name"`
+	GoogleID     *string   `gorm:"type:varchar(255);uniqueIndex" json:"-"`
+	AvatarURL    *string   `gorm:"type:varchar(512)" json:"avatar_url,omitempty"`
 	Tier         string    `gorm:"type:varchar(50);default:'Basic'" json:"tier"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
