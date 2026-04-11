@@ -71,20 +71,7 @@ const Riwayat = () => {
         </p>
       </motion.div>
 
-      {user?.subscriptionTier === 'free trial' ? (
-        <Card className="p-12 text-center rounded-3xl shadow-sm border-slate-200">
-          <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-6">
-            <Clock className="w-10 h-10 text-primary" />
-          </div>
-          <h2 className="text-2xl font-bold mb-4">{t('featureLocked')}</h2>
-          <p className="text-muted-foreground mb-8 max-w-md mx-auto">
-            {t('lockedDesc')}
-          </p>
-          <Button asChild className="rounded-xl h-12 px-8">
-            <Link to="/app/billing">{t('upgradeNow')}</Link>
-          </Button>
-        </Card>
-      ) : (
+      {(
         <Card className="p-8 rounded-3xl shadow-sm border-slate-200">
           {loading ? (
             <div className="text-center py-8 text-muted-foreground">{t('loading')}</div>

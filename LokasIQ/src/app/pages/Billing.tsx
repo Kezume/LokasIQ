@@ -5,18 +5,34 @@ import { Button } from '../components/ui/button';
 import { useAuth } from '../context/AuthContext';
 import { paymentService, authService } from '../api/services';
 
-import { CreditCard, Download, CheckCircle, XCircle, Zap, Loader2, RefreshCw } from 'lucide-react';
+import { CreditCard, Download, CheckCircle, XCircle, Zap, Loader2, RefreshCw, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '../components/ui/badge';
 import { Progress } from '../components/ui/progress';
-import { useSearchParams } from 'react-router';
+import { useSearchParams, useLocation } from 'react-router';
 import { useTranslation } from '../hooks/useTranslation';
 
 const Billing = () => {
   const { user, refreshAuth } = useAuth();
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const [loadingRefresh, setLoadingRefresh] = React.useState(false);
+
+  // Show toast when redirected from a locked route
+  React.useEffect(() => {
+    const state = location.state as { locked?: boolean; requiredTier?: string } | null;
+    if (state?.locked && state?.requiredTier) {
+      const tierLabel = state.requiredTier === 'basic' ? 'Basic' : state.requiredTier === 'pro' ? 'Pro' : 'Enterprise';
+      toast.error(`Fitur ini membutuhkan paket ${tierLabel}`, {
+        description: `Upgrade ke paket ${tierLabel} untuk mengakses fitur ini.`,
+        icon: <Lock className="w-4 h-4" />,
+        duration: 5000,
+      });
+      // Clean up state so it doesn't re-trigger on re-render
+      window.history.replaceState({}, '', location.pathname + location.search);
+    }
+  }, []);
 
   // Check for status=success in URL (Midtrans Return)
   React.useEffect(() => {

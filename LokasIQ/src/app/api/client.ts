@@ -1,4 +1,7 @@
-export const API_URL = 'http://localhost:8080/api/v1';
+// Base URL dibaca dari .env → VITE_API_URL
+// Development : http://localhost:8080/api/v1
+// Production  : https://api.yourdomain.com/api/v1
+export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1';
 
 export const fetchClient = async (endpoint: string, options: RequestInit = {}) => {
   const token = localStorage.getItem('lokasiq_token');

@@ -12,6 +12,7 @@ import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
 import AuthCallback from './pages/auth/AuthCallback';
 import ProtectedRoute from './components/ProtectedRoute';
+import TierRoute from './components/TierRoute';
 
 export const router = createBrowserRouter([
   {
@@ -52,11 +53,19 @@ export const router = createBrowserRouter([
       },
       {
         path: 'riwayat',
-        Component: Riwayat,
+        element: (
+          <TierRoute requiredTier="basic">
+            <Riwayat />
+          </TierRoute>
+        ),
       },
       {
         path: 'perbandingan',
-        Component: CompareLocations,
+        element: (
+          <TierRoute requiredTier="pro">
+            <CompareLocations />
+          </TierRoute>
+        ),
       },
       {
         path: 'billing',
