@@ -1,0 +1,33 @@
+
+yang masih belum bisa:
+setelah payment masih akun basic, dan percobaan tier basic ketika direfresh atau logout jadi 0/3 kembali padahal dicek diriwayat token sudah digunakan
+perbandingan masih terkunci setelah payment(done)
+## PAKET SUBSCRIPTION (WAJIB DIIMPLEMENTASIKAN)
+
+| Tier | Harga | Kuota | Fitur |
+|------|-------|-------|-------|
+| Free Trial | Rp0 (7 hari) | 3 analisis | Skor dasar, 1 rekomendasi |
+| Basic | Rp99.000/bln | 50 analisis | PDF export, histori 3 bulan |
+| Pro | Rp299.000/bln | 300 analisis | Perbandingan 3 lokasi, alert kompetitor |
+| Enterprise | Rp1.499.000/bln | Unlimited | API access, white-label, konsultasi |
+
+yang baru saja register hanya mendapatkan free trial, bukan basic plan
+ada bug di akun saya pribadi You have exceeded your monthly analysis limit for your tier, padahal akun sudah pro dengan token yang baru digunakan 2/300
+pada saat setelah melakukan payment langganan basic, akun tidak terupgrade masih terdeteksi trial
+perbandingan masih belum bisa fetch data
+login atau register google masih belum benar
+pengaturan belum diimplementasikan
+ui masih banyak yang berantakan
+logika bisnis menggunakan sistem cerdas masih belum di implementasikan, 
+seperti pada saat analisis seharusnya bisa langsung menyimpulkan dengan data asli, contoh semisal saya ingin menganalisis ingin membuka -
+warung makan(kuliner), seharusnya yang dianalisis itu yang sekategori(kuliner) dan traffic real time yang diambil dari sinyal hp dari google maps, dan kesimpulan yang disimpulkan dari data machine learning yang telah diolah sebelumnya
+pada detail riwayat, pada key insight,saran strategi, rekomendasi jenis usaha dan semua yang ada di detail riwayat itu masih belum by data, masih dummy. juga belum bisa cetak pdf -
+simpan & share
+dashboard juga belum by data
+untuk langganan itu harusnya disediakan tempat untuk konsultasi dengan profesional(next v2)
+langganan enterprise masih banyak fitur yang harus di develop untuk menunjang benefitnya
+Tips: Pilih lokasi yang spesifik untuk hasil analisis yang lebih akurat. Sistem kami akan menganalisis 50+ faktor termasuk kompetitor, demografi, traffic, dan proyeksi revenue.(itu masih sekedar omon2, harusnya beneran 50+ faktor)
+ada bug, free trialnya itu 0/3 tapi sudah tidak bisa menggunakan analisis lagi, ya emang sih sebelumnya sudah digunakan 2 atau 3 kali, tapi di ui balik ke 0/3 dan coba analisis sudah tidak bisa tapi riwayatnya ikut kehapus
+oh ya rencana saya mau menambahkan rekomendasi tren bisnis saat ini, yang akan diupdate perbulan atau bbeerapa bulan / tahun mengikuti tren, perlu dikaji lebih lanjut
+rencana besar sih bakalan buat API untuk diintegrasikan ke layanan lain
+dan masih banyak pr yang belum terpikirkan

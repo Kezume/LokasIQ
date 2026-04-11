@@ -5,6 +5,9 @@ export const authService = {
   login: (data: any) => fetchClient('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
   register: (data: any) => fetchClient('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
   getMe: () => fetchClient('/user/me', { method: 'GET' }),
+  manualUpgrade: () => fetchClient('/user/manual-upgrade', { method: 'POST' }),
+  updateProfile: (data: { full_name: string }) => fetchClient('/user/profile', { method: 'PUT', body: JSON.stringify(data) }),
+  changePassword: (data: { current_password: string; new_password: string }) => fetchClient('/user/password', { method: 'PUT', body: JSON.stringify(data) }),
 };
 
 export const analysisService = {

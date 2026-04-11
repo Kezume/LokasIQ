@@ -36,3 +36,15 @@ func (r *postgresInvoiceRepository) FindByOrderID(ctx context.Context, orderID s
 func (r *postgresInvoiceRepository) UpdateStatus(ctx context.Context, orderID, status string) error {
 	return r.db.WithContext(ctx).Model(&domain.Invoice{}).Where("order_id = ?", orderID).Update("status", status).Error
 }
+
+func (r *postgresInvoiceRepository) FindLatestByUserID(ctx context.Context, userID string) (*domain.Invoice, error) {
+	var invoice domain.Invoice
+	err := r.db.WithContext(ctx).Where("user_id = ?", userID).Order("created_at desc").First(&invoice).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &invoice, nil
+}

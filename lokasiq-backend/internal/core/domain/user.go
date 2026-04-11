@@ -14,7 +14,7 @@ type User struct {
 	FullName     string    `gorm:"type:varchar(255)" json:"full_name"`
 	GoogleID     *string   `gorm:"type:varchar(255);uniqueIndex" json:"-"`
 	AvatarURL    *string   `gorm:"type:varchar(512)" json:"avatar_url,omitempty"`
-	Tier         string    `gorm:"type:varchar(50);default:'Basic'" json:"tier"`
+	Tier         string    `gorm:"type:varchar(50);default:'Free Trial'" json:"tier"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/lokasiq/backend/internal/api/router"
 	"github.com/lokasiq/backend/internal/core/domain"
 	"github.com/lokasiq/backend/internal/pkg/database"
+	"github.com/lokasiq/backend/internal/pkg/midtrans"
 )
 
 func main() {
@@ -38,6 +39,7 @@ func main() {
 	}
 	
 	redisClient := database.InitRedis()
+	midtrans.InitMidtrans()
 
 	// 3. Setup Gin Router
 	r := gin.New()

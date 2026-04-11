@@ -97,3 +97,11 @@ func (r *postgresUserRepository) FindOrCreateByGoogle(ctx context.Context, googl
 func (r *postgresUserRepository) UpdateTier(ctx context.Context, userID, tier string) error {
 	return r.db.WithContext(ctx).Model(&domain.User{}).Where("id = ?", userID).Update("tier", tier).Error
 }
+
+func (r *postgresUserRepository) UpdateProfile(ctx context.Context, userID, fullName string) error {
+	return r.db.WithContext(ctx).Model(&domain.User{}).Where("id = ?", userID).Update("full_name", fullName).Error
+}
+
+func (r *postgresUserRepository) UpdatePassword(ctx context.Context, userID, newPasswordHash string) error {
+	return r.db.WithContext(ctx).Model(&domain.User{}).Where("id = ?", userID).Update("password_hash", newPasswordHash).Error
+}

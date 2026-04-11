@@ -1,6 +1,7 @@
 package midtrans
 
 import (
+	"errors"
 	"os"
 	"strconv"
 
@@ -40,7 +41,14 @@ func CreateTransaction(orderID string, amount int64, customerName, customerEmail
 				Name:  "Upgrade to " + tierName + " Tier",
 			},
 		},
+		Callbacks: &snap.Callbacks{
+			Finish: os.Getenv("FRONTEND_URL") + "/app/billing?status=success",
+		},
 	}
 
-	return SnapClient.CreateTransaction(req)
+	res, err := SnapClient.CreateTransaction(req)
+	if err != nil {
+		return nil, errors.New(err.Error()) // Wrap midtrans error into standard error interface
+	}
+	return res, nil
 }

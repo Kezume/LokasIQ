@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { authService } from '../api/services';
 
-export type SubscriptionTier = 'free' | 'basic' | 'pro' | 'enterprise';
+export type SubscriptionTier = 'free trial' | 'basic' | 'pro' | 'enterprise';
 
 interface User {
   id: string;
@@ -22,6 +22,7 @@ interface AuthContextType {
   register: (fullName: string, email: string, password: string) => Promise<void>;
   logout: () => void;
   updateQuota: (used: number) => void;
+  refreshAuth: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -38,15 +39,20 @@ interface AuthProviderProps {
   children: ReactNode;
 }
 
-const mapApiUserToUser = (data: any): User => ({
-  id: data.id || '',
-  name: data.full_name || '',
-  email: data.email || '',
-  avatarUrl: data.avatar_url || undefined,
-  subscriptionTier: ((data.tier || 'basic') as string).toLowerCase() as SubscriptionTier,
-  quotaUsed: 0,
-  quotaLimit: (data.tier || '').toLowerCase() === 'pro' ? 9999 : 50,
-});
+const mapApiUserToUser = (data: any): User => {
+  console.log("Mapping API Data:", data);
+  const tier = (data.tier || 'free trial').toLowerCase() as SubscriptionTier;
+  console.log("Mapping API User, Tier:", tier);
+  return {
+    id: data.id || '',
+    name: data.full_name || '',
+    email: data.email || '',
+    avatarUrl: data.avatar_url || undefined,
+    subscriptionTier: tier,
+    quotaUsed: (data.quota_used || 0),
+    quotaLimit: tier === 'pro' ? 300 : (tier === 'enterprise' ? 999999 : (tier === 'basic' ? 50 : 3)),
+  };
+};
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -84,6 +90,27 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setUser(mapApiUserToUser(res.data));
   };
 
+  const refreshAuth = async () => {
+    setIsLoading(true);
+    const token = localStorage.getItem('lokasiq_token');
+    if (token) {
+      try {
+        const res = await authService.getMe();
+        if (res.data) {
+          // If the backend provided a fresh token (e.g. after a tier change), update it
+          if (res.token) {
+            console.log("Updating stale token with fresh one from GetMe");
+            localStorage.setItem('lokasiq_token', res.token);
+          }
+          setUser(mapApiUserToUser(res.data));
+        }
+      } catch (err) {
+        console.error("Failed to refresh auth:", err);
+      }
+    }
+    setIsLoading(false);
+  };
+
   const register = async (fullName: string, email: string, password: string) => {
     // Register first, then auto-login
     await authService.register({ full_name: fullName, email, password });
@@ -114,6 +141,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         register,
         logout,
         updateQuota,
+        refreshAuth,
       }}
     >
       {children}

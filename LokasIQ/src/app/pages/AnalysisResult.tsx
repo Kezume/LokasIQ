@@ -31,10 +31,12 @@ import {
 import { analysisService } from '../api/services';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
+import { useTranslation } from '../hooks/useTranslation';
 
 const AnalysisResult = () => {
   const { id } = useParams();
   const { user } = useAuth();
+  const { t, language } = useTranslation();
   const [saved, setSaved] = useState(false);
   const [analysis, setAnalysis] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -45,7 +47,6 @@ const AnalysisResult = () => {
         if (!id) return;
         const res = await analysisService.getById(id);
         if (res.data) {
-          // Parse JSON strings to objects/arrays for frontend compatibility
           const parsedAnalysis = { ...res.data };
           try {
             if (typeof parsedAnalysis.key_insights === 'string') parsedAnalysis.key_insights = JSON.parse(parsedAnalysis.key_insights);
@@ -62,19 +63,19 @@ const AnalysisResult = () => {
     fetchAnalysis();
   }, [id]);
 
-  if (loading) return <div className="p-8 text-center">Loading analysis...</div>;
+  if (loading) return <div className="p-8 text-center">{t('loading')}</div>;
 
   if (!analysis) {
     return (
       <div className="p-6 lg:p-8 max-w-7xl mx-auto">
         <Card className="p-12 text-center">
           <XCircle className="w-16 h-16 text-destructive mx-auto mb-4" />
-          <h2 className="text-2xl font-bold mb-2">Analisis Tidak Ditemukan</h2>
+          <h2 className="text-2xl font-bold mb-2">{t('notFound')}</h2>
           <p className="text-muted-foreground mb-6">
-            Analisis yang Anda cari tidak ditemukan atau sudah dihapus
+            {t('notFoundDesc')}
           </p>
           <Button asChild>
-            <Link to="/app">Kembali ke Dashboard</Link>
+            <Link to="/app">{t('backToDashboard')}</Link>
           </Button>
         </Card>
       </div>
@@ -95,12 +96,9 @@ const AnalysisResult = () => {
 
   const getRecommendationText = (recommendation: string) => {
     const texts = {
-      sangat_rekomendasi:
-        'Lokasi ini sangat layak untuk usaha yang Anda pilih. Potensi sukses tinggi dengan risiko minimal.',
-      rekomendasi:
-        'Lokasi ini cukup layak untuk usaha Anda. Pertimbangkan strategi yang tepat untuk memaksimalkan potensi.',
-      tidak_rekomendasi:
-        'Lokasi ini kurang layak untuk usaha Anda saat ini. Kami merekomendasikan untuk mencari lokasi alternatif atau mempertimbangkan jenis usaha lain.',
+      sangat_rekomendasi: t('recomTextVeryGood'),
+      rekomendasi: t('recomTextGood'),
+      tidak_rekomendasi: t('recomTextBad'),
     };
     return (
       texts[recommendation as keyof typeof texts] || texts.tidak_rekomendasi
@@ -108,20 +106,20 @@ const AnalysisResult = () => {
   };
 
   const handleExportPDF = () => {
-    toast.success('Laporan sedang diunduh...');
+    toast.success(t('downloading'));
   };
 
   const handleSave = () => {
     setSaved(!saved);
-    toast.success(saved ? 'Dihapus dari tersimpan' : 'Disimpan ke riwayat');
+    toast.success(saved ? t('removedFromSaved') : t('savedToHistory'));
   };
 
   const handleShare = () => {
-    toast.success('Link laporan disalin ke clipboard');
+    toast.success(t('linkCopied'));
   };
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('id-ID', {
+    return new Intl.NumberFormat(language === 'id' ? 'id-ID' : 'en-US', {
       style: 'currency',
       currency: 'IDR',
       minimumFractionDigits: 0,
@@ -139,7 +137,7 @@ const AnalysisResult = () => {
         <Button variant="ghost" size="sm" className="mb-4" asChild>
           <Link to="/app">
             <ChevronLeft className="w-4 h-4 mr-1" />
-            Kembali
+            {t('back')}
           </Link>
         </Button>
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -150,7 +148,7 @@ const AnalysisResult = () => {
             </div>
             <div className="flex items-center gap-3">
               <Badge variant="outline">{analysis.businessType}</Badge>
-              <Badge variant="outline">Radius {analysis.radius}m</Badge>
+              <Badge variant="outline">{t('radius')} {analysis.radius}m</Badge>
             </div>
           </div>
           <div className="flex gap-2">
@@ -162,7 +160,7 @@ const AnalysisResult = () => {
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <p>Simpan laporan</p>
+                  <p>{t('saveReport')}</p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -175,7 +173,7 @@ const AnalysisResult = () => {
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <p>Bagikan laporan</p>
+                  <p>{t('shareReport')}</p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -184,15 +182,17 @@ const AnalysisResult = () => {
               <Button variant="outline" asChild>
                 <Link to="/app/perbandingan">
                   <GitCompare className="w-4 h-4 mr-2" />
-                  Bandingkan
+                  {t('compareReport')}
                 </Link>
               </Button>
             )}
 
-            <Button onClick={handleExportPDF}>
-              <FileDown className="w-4 h-4 mr-2" />
-              Export PDF
-            </Button>
+            {user?.subscriptionTier !== 'free trial' && (
+              <Button onClick={handleExportPDF}>
+                <FileDown className="w-4 h-4 mr-2" />
+                {t('exportPDF')}
+              </Button>
+            )}
           </div>
         </div>
       </motion.div>
@@ -212,17 +212,17 @@ const AnalysisResult = () => {
                   <p className={`text-5xl font-bold ${getScoreColor(analysis.score)}`}>
                     {analysis.score}
                   </p>
-                  <p className="text-xs text-muted-foreground mt-1">Skor Kelayakan</p>
+                  <p className="text-xs text-muted-foreground mt-1">{t('score')}</p>
                 </div>
               </div>
             </div>
             <div className="flex-1 text-center lg:text-left">
               <h2 className="text-2xl font-bold mb-3">
                 {analysis.score >= 75
-                  ? '✅ Lokasi Sangat Layak'
+                  ? t('recomVeryGood')
                   : analysis.score >= 60
-                  ? '⚠️ Lokasi Cukup Layak'
-                  : '❌ Lokasi Kurang Layak'}
+                  ? t('recomGood')
+                  : t('recomBad')}
               </h2>
               <p className="text-lg leading-relaxed">
                 {getRecommendationText(analysis.recommendation)}
@@ -255,10 +255,10 @@ const AnalysisResult = () => {
                 </Tooltip>
               </TooltipProvider>
             </div>
-            <p className="text-sm text-muted-foreground mb-1">Jumlah Kompetitor</p>
+            <p className="text-sm text-muted-foreground mb-1">{t('numCompetitors')}</p>
             <p className="text-3xl font-bold text-blue-600">{analysis.competitors_count}</p>
             <p className="text-xs text-muted-foreground mt-2">
-              dalam radius {analysis.radius}m
+              {t('radius')} {analysis.radius}m
             </p>
           </Card>
         </motion.div>
@@ -284,7 +284,7 @@ const AnalysisResult = () => {
                 </Tooltip>
               </TooltipProvider>
             </div>
-            <p className="text-sm text-muted-foreground mb-1">Foot Traffic Index</p>
+            <p className="text-sm text-muted-foreground mb-1">{t('footTraffic')}</p>
             <p className="text-3xl font-bold text-purple-600">{analysis.foot_traffic_index}</p>
             <div className="mt-2">
               <Progress value={analysis.foot_traffic_index * 10} className="h-2" />
@@ -313,11 +313,11 @@ const AnalysisResult = () => {
                 </Tooltip>
               </TooltipProvider>
             </div>
-            <p className="text-sm text-muted-foreground mb-1">Estimasi Revenue</p>
+            <p className="text-sm text-muted-foreground mb-1">{t('estRevenue')}</p>
             <p className="text-2xl font-bold text-green-600">
               {formatCurrency(analysis.estimated_revenue)}
             </p>
-            <p className="text-xs text-muted-foreground mt-2">per bulan</p>
+            <p className="text-xs text-muted-foreground mt-2">{t('perMonth')}</p>
           </Card>
         </motion.div>
 
@@ -358,7 +358,7 @@ const AnalysisResult = () => {
                 </Tooltip>
               </TooltipProvider>
             </div>
-            <p className="text-sm text-muted-foreground mb-1">Tingkat Risiko</p>
+            <p className="text-sm text-muted-foreground mb-1">{t('riskLevel')}</p>
             <p
               className={`text-3xl font-bold capitalize ${
                 analysis.risk_level === 'rendah'
@@ -386,10 +386,10 @@ const AnalysisResult = () => {
               <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center">
                 <Lightbulb className="w-5 h-5 text-primary" />
               </div>
-              <h3 className="font-bold">Key Insights</h3>
+              <h3 className="font-bold">{t('keyInsights')}</h3>
             </div>
             <ul className="space-y-3">
-              {analysis.key_insights.map((insight, index) => (
+              {analysis.key_insights.map((insight: string, index: number) => (
                 <li key={index} className="flex items-start gap-3">
                   <CheckCircle className="w-5 h-5 text-secondary flex-shrink-0 mt-0.5" />
                   <span className="text-sm">{insight}</span>
@@ -410,13 +410,13 @@ const AnalysisResult = () => {
               <div className="w-10 h-10 bg-secondary/10 rounded-lg flex items-center justify-center">
                 <Target className="w-5 h-5 text-secondary" />
               </div>
-              <h3 className="font-bold">Rekomendasi Jenis Usaha</h3>
+              <h3 className="font-bold">{t('altBusiness')}</h3>
             </div>
             <p className="text-sm text-muted-foreground mb-4">
-              Berdasarkan analisis, lokasi ini juga cocok untuk:
+              {t('altBusinessDesc')}
             </p>
             <div className="space-y-2">
-              {analysis.alternative_businesses.map((business, index) => (
+              {analysis.alternative_businesses.map((business: string, index: number) => (
                 <div
                   key={index}
                   className="flex items-center gap-2 p-3 bg-muted rounded-lg"
@@ -444,7 +444,7 @@ const AnalysisResult = () => {
               <TrendingUp className="w-6 h-6" />
             </div>
             <div className="flex-1">
-              <h3 className="font-bold mb-3">Saran Strategi Bisnis</h3>
+              <h3 className="font-bold mb-3">{t('strategyTitle')}</h3>
               <p className="leading-relaxed">{analysis.strategy}</p>
             </div>
           </div>
@@ -455,8 +455,7 @@ const AnalysisResult = () => {
       {user?.subscriptionTier === 'basic' && (
         <div className="mt-8 text-center">
           <p className="text-sm text-muted-foreground">
-            Laporan ini dibuat menggunakan{' '}
-            <span className="font-bold text-primary">LokasIQ</span>
+            {t('watermark')}
           </p>
         </div>
       )}

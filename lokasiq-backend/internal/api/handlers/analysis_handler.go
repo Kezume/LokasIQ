@@ -34,7 +34,9 @@ func (h *AnalysisHandler) Analyze(c *gin.Context) {
 		return
 	}
 
-	analysis, err := h.analysisService.AnalyzeLocation(c.Request.Context(), userID.(string), req.BusinessType, req.Latitude, req.Longitude, req.Radius)
+	tier, _ := c.Get("tier")
+
+	analysis, err := h.analysisService.AnalyzeLocation(c.Request.Context(), userID.(string), tier.(string), req.BusinessType, req.Latitude, req.Longitude, req.Radius)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -53,7 +55,8 @@ func (h *AnalysisHandler) GetHistory(c *gin.Context) {
 		return
 	}
 
-	analyses, err := h.analysisService.GetUserAnalyses(c.Request.Context(), userID.(string))
+	tier, _ := c.Get("tier")
+	analyses, err := h.analysisService.GetUserAnalyses(c.Request.Context(), userID.(string), tier.(string))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

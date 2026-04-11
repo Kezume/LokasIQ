@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Outlet, Link, useLocation } from 'react-router';
+import { Outlet, Link, useLocation, useNavigate } from 'react-router';
 import {
   LayoutDashboard,
   MapPin,
@@ -12,23 +12,48 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
+  Lock,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from './ui/button';
+import { toast } from 'sonner';
+import { useTranslation } from '../hooks/useTranslation';
 
 const DashboardLayout = () => {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { t } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
   const { user, logout } = useAuth();
 
+  const tier = user?.subscriptionTier?.toLowerCase() || 'free trial';
+  const isPro = tier === 'pro' || tier === 'enterprise';
+  const isBasicOrAbove = tier === 'basic' || isPro;
+
   const menuItems = [
-    { path: '/app', label: 'Dashboard', icon: LayoutDashboard },
-    { path: '/app/analisis-baru', label: 'Analisis Baru', icon: MapPin },
-    { path: '/app/riwayat', label: 'Riwayat', icon: History },
-    { path: '/app/perbandingan', label: 'Perbandingan', icon: GitCompare },
-    { path: '/app/billing', label: 'Billing', icon: CreditCard },
-    { path: '/app/pengaturan', label: 'Pengaturan', icon: Settings },
+    { path: '/app', label: t('dashboard'), icon: LayoutDashboard },
+    { path: '/app/analisis-baru', label: t('newAnalysis'), icon: MapPin },
+    {
+      path: '/app/riwayat',
+      label: t('history'),
+      icon: History,
+      locked: !isBasicOrAbove,
+      requiredTier: 'Basic',
+      toastTitle: 'Fitur Basic',
+      toastDesc: 'Riwayat analisis tersedia mulai paket Basic.',
+    },
+    {
+      path: '/app/perbandingan',
+      label: t('comparison'),
+      icon: GitCompare,
+      locked: !isPro,
+      requiredTier: 'Pro',
+      toastTitle: t('proFeatureTitle'),
+      toastDesc: t('proFeatureDesc'),
+    },
+    { path: '/app/billing', label: t('billing'), icon: CreditCard },
+    { path: '/app/pengaturan', label: t('preferences'), icon: Settings },
   ];
 
   const isActive = (path: string) => {
@@ -91,11 +116,11 @@ const DashboardLayout = () => {
               </div>
               <div className="mt-3 px-3 py-2 bg-white/10 rounded-xl border border-white/5">
                 <div className="flex items-center justify-between mb-1">
-                  <p className="text-xs text-sidebar-foreground/70">PRO Plan</p>
-                  <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+                  <p className="text-xs text-sidebar-foreground/70">{user.subscriptionTier.toUpperCase()} Plan</p>
+                  <span className={`w-2 h-2 rounded-full ${(user.subscriptionTier === 'pro' || user.subscriptionTier === 'enterprise') ? 'bg-primary animate-pulse' : 'bg-slate-400'}`}></span>
                 </div>
                 <p className="text-sm font-medium text-sidebar-foreground">
-                  {user.quotaUsed} / {user.quotaLimit} analisis
+                  {user.quotaUsed} / {user.quotaLimit > 1000 ? t('unlimited') : user.quotaLimit} {t('analysisCount')}
                 </p>
               </div>
             </div>
@@ -107,19 +132,45 @@ const DashboardLayout = () => {
               {menuItems.map((item) => {
                 const Icon = item.icon;
                 const active = isActive(item.path);
+                const isLocked = item.locked ?? false;
+
                 return (
                   <li key={item.path}>
                     <Link
-                      to={item.path}
-                      onClick={() => setMobileOpen(false)}
+                      to={isLocked ? '#' : item.path}
+                      onClick={(e) => {
+                        if (isLocked) {
+                          e.preventDefault();
+                          toast.error(item.toastTitle || t('proFeatureTitle'), {
+                            description: item.toastDesc || t('proFeatureDesc'),
+                            action: {
+                              label: t('upgrade'),
+                              onClick: () => navigate('/app/billing')
+                            }
+                          });
+                        } else {
+                          setMobileOpen(false);
+                        }
+                      }}
                       className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors ${
                         active
                           ? 'bg-sidebar-primary text-sidebar-primary-foreground shadow-sm font-medium'
-                          : 'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground text-sidebar-foreground/80'
+                          : isLocked
+                            ? 'opacity-50 cursor-not-allowed text-sidebar-foreground/50'
+                            : 'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground text-sidebar-foreground/80'
                       }`}
                     >
                       <Icon className="w-5 h-5 flex-shrink-0" />
-                      {!collapsed && <span>{item.label}</span>}
+                      {!collapsed && <span className="flex-1">{item.label}</span>}
+                      {!collapsed && isLocked && (
+                        <span className="flex items-center gap-1">
+                          <Lock className="w-3.5 h-3.5 text-sidebar-foreground/40" />
+                          <span className="text-[10px] font-semibold text-sidebar-foreground/40 uppercase tracking-wide">
+                            {item.requiredTier}
+                          </span>
+                        </span>
+                      )}
+                      {collapsed && isLocked && <Lock className="w-3 h-3 text-sidebar-foreground/40" />}
                     </Link>
                   </li>
                 );
@@ -134,7 +185,7 @@ const DashboardLayout = () => {
               className="w-full flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-sidebar-accent hover:text-sidebar-accent-foreground text-sidebar-foreground/80 transition-colors"
             >
               <LogOut className="w-5 h-5 flex-shrink-0" />
-              {!collapsed && <span>Keluar</span>}
+              {!collapsed && <span>{t('logout')}</span>}
             </button>
           </div>
 

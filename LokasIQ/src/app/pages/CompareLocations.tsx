@@ -1,23 +1,34 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { MapContainer, TileLayer, Marker, Circle } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker } from 'react-leaflet';
 import { LatLngExpression } from 'leaflet';
+import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
+import markerIcon from 'leaflet/dist/images/marker-icon.png';
+import markerShadow from 'leaflet/dist/images/marker-shadow.png';
+
+// Fix Leaflet default marker icons broken by Vite bundler
+delete (L.Icon.Default.prototype as any)._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconUrl: markerIcon,
+  iconRetinaUrl: markerIcon2x,
+  shadowUrl: markerShadow,
+});
 import {
   MapPin,
   TrendingUp,
   Users,
   DollarSign,
-  AlertTriangle,
   Trophy,
-  ArrowRight,
   Plus,
+  XCircle,
 } from 'lucide-react';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { useAuth } from '../context/AuthContext';
-import { mockAnalysisHistory } from '../data/mockData';
+import { analysisService } from '../api/services';
 import {
   Select,
   SelectContent,
@@ -26,31 +37,120 @@ import {
   SelectValue,
 } from '../components/ui/select';
 import { Link } from 'react-router';
+import { toast } from 'sonner';
+import { useTranslation } from '../hooks/useTranslation';
 
 const CompareLocations = () => {
   const { user } = useAuth();
-  const [location1Id, setLocation1Id] = useState('');
-  const [location2Id, setLocation2Id] = useState('');
+  const { t, language } = useTranslation();
+  const [selectedIds, setSelectedIds] = useState<string[]>(['', '']);
+  const [analyses, setAnalyses] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Load actual history
+  React.useEffect(() => {
+    const fetchHistory = async () => {
+      try {
+        const res = await analysisService.getHistory();
+        if (res.data) {
+          // Normalize field names (API returns snake_case, frontend expects camelCase in places)
+          const parsed = res.data.map((a: any) => ({
+            ...a,
+            // Normalize location name
+            location: a.location_name || a.location || a.business_type || a.businessType || 'Lokasi',
+            // Normalize business type
+            businessType: a.business_type || a.businessType || '-',
+            // Normalize timestamps
+            createdAt: a.created_at || a.createdAt,
+            // Normalize numeric fields
+            footTrafficIndex: a.foot_traffic_index ?? a.footTrafficIndex,
+            competitorsCount: a.competitors_count ?? a.competitorsCount,
+            estimatedRevenue: a.estimated_revenue ?? a.estimatedRevenue,
+            riskLevel: a.risk_level || a.riskLevel,
+            // Keep coordinates
+            coordinates: [a.latitude ?? 0, a.longitude ?? 0],
+          }));
+          setAnalyses(parsed);
+        }
+      } catch (err) {
+        console.error('Failed to fetch comparison data:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchHistory();
+  }, []);
+
+  const normalizedTier = user?.subscriptionTier?.toLowerCase() || 'free trial';
+  const maxSlots = normalizedTier === 'enterprise' ? 10 : (normalizedTier === 'pro' ? 3 : 0);
+
+  const selectedAnalyses = selectedIds
+    .map(id => analyses.find(a => a.id === id))
+    .filter(Boolean);
+
+  const handleSelectSlot = (idx: number, id: string) => {
+    const newIds = [...selectedIds];
+    newIds[idx] = id;
+    setSelectedIds(newIds);
+  };
+
+  const addSlot = () => {
+    if (selectedIds.length < maxSlots) {
+      setSelectedIds([...selectedIds, '']);
+    } else {
+      toast.error(t('quotaEmpty')); // Reusing quota empty as generic limit toast
+    }
+  };
+
+  const removeSlot = (idx: number) => {
+    if (selectedIds.length > 2) {
+      const newIds = [...selectedIds];
+      newIds.splice(idx, 1);
+      setSelectedIds(newIds);
+    }
+  };
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat(language === 'id' ? 'id-ID' : 'en-US', {
+      style: 'currency',
+      currency: 'IDR',
+      minimumFractionDigits: 0,
+    }).format(amount);
+  };
+
+  const getWinnerIdx = () => {
+    if (selectedAnalyses.length < 2) return -1;
+    let maxScore = -1;
+    let winnerIdx = -1;
+    selectedAnalyses.forEach((a, idx) => {
+      if (a.score > maxScore) {
+        maxScore = a.score;
+        winnerIdx = idx;
+      }
+    });
+    return winnerIdx;
+  };
+
+  const winnerIdx = getWinnerIdx();
 
   // Check if user has Pro subscription
-  if (user?.subscriptionTier !== 'pro' && user?.subscriptionTier !== 'enterprise') {
+  if (normalizedTier !== 'pro' && normalizedTier !== 'enterprise') {
     return (
       <div className="p-6 lg:p-8 max-w-7xl mx-auto">
         <Card className="p-12 text-center">
           <div className="w-20 h-20 bg-secondary/10 rounded-full flex items-center justify-center mx-auto mb-6">
             <Trophy className="w-10 h-10 text-secondary" />
           </div>
-          <h2 className="text-3xl font-bold mb-4">Fitur Premium</h2>
+          <h2 className="text-3xl font-bold mb-4">{t('premiumFeature')}</h2>
           <p className="text-muted-foreground mb-8 max-w-md mx-auto">
-            Perbandingan lokasi adalah fitur eksklusif untuk pengguna Pro dan Enterprise.
-            Upgrade paket Anda untuk mengakses fitur ini.
+            {t('premiumFeatureDesc')}
           </p>
           <div className="flex gap-4 justify-center">
             <Button asChild>
-              <Link to="/app">Kembali ke Dashboard</Link>
+              <Link to="/app">{t('backToDashboard')}</Link>
             </Button>
             <Button className="bg-secondary hover:bg-secondary/90" asChild>
-              <a href="/#harga">Lihat Paket Pro</a>
+              <Link to="/app/billing">{t('seePricing')}</Link>
             </Button>
           </div>
         </Card>
@@ -58,84 +158,7 @@ const CompareLocations = () => {
     );
   }
 
-  const location1 = mockAnalysisHistory.find((a) => a.id === location1Id);
-  const location2 = mockAnalysisHistory.find((a) => a.id === location2Id);
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
-      minimumFractionDigits: 0,
-    }).format(amount);
-  };
-
-  const getWinner = () => {
-    if (!location1 || !location2) return null;
-
-    const score1 = location1.score;
-    const score2 = location2.score;
-
-    if (score1 > score2) return 1;
-    if (score2 > score1) return 2;
-    return 0; // Draw
-  };
-
-  const winner = getWinner();
-
-  const ComparisonMetric = ({
-    label,
-    value1,
-    value2,
-    icon: Icon,
-    format,
-  }: {
-    label: string;
-    value1: any;
-    value2: any;
-    icon: any;
-    format?: 'currency' | 'number' | 'text';
-  }) => {
-    const formatValue = (value: any) => {
-      if (format === 'currency') return formatCurrency(value);
-      if (format === 'number') return value.toLocaleString('id-ID');
-      return value;
-    };
-
-    const isValue1Better = () => {
-      if (label === 'Jumlah Kompetitor' || label === 'Tingkat Risiko') {
-        return value1 < value2;
-      }
-      return value1 > value2;
-    };
-
-    const better1 = isValue1Better();
-    const better2 = !better1;
-
-    return (
-      <div className="grid grid-cols-3 gap-4 py-4 border-b border-border last:border-0">
-        <div
-          className={`text-center p-3 rounded-lg ${
-            better1 ? 'bg-green-50 border-2 border-green-200' : 'bg-muted'
-          }`}
-        >
-          <p className="text-2xl font-bold">{formatValue(value1)}</p>
-        </div>
-        <div className="flex items-center justify-center">
-          <div className="text-center">
-            <Icon className="w-5 h-5 text-muted-foreground mx-auto mb-1" />
-            <p className="text-sm font-medium text-muted-foreground">{label}</p>
-          </div>
-        </div>
-        <div
-          className={`text-center p-3 rounded-lg ${
-            better2 ? 'bg-green-50 border-2 border-green-200' : 'bg-muted'
-          }`}
-        >
-          <p className="text-2xl font-bold">{formatValue(value2)}</p>
-        </div>
-      </div>
-    );
-  };
+  if (loading) return <div className="p-8 text-center text-primary">{t('loading')}</div>;
 
   return (
     <div className="p-6 lg:p-8 max-w-7xl mx-auto">
@@ -144,265 +167,186 @@ const CompareLocations = () => {
         animate={{ opacity: 1, y: 0 }}
         className="mb-8"
       >
-        <h1 className="text-3xl font-bold text-primary mb-2">Perbandingan Lokasi</h1>
-        <p className="text-muted-foreground">
-          Bandingkan dua lokasi untuk menentukan pilihan terbaik untuk usaha Anda
-        </p>
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold text-primary mb-2">{t('compareLocations')}</h1>
+            <p className="text-muted-foreground">
+              {t('compareSubtitle').replace('{max}', maxSlots.toString())}
+            </p>
+          </div>
+          {selectedIds.length < maxSlots && (
+            <Button onClick={addSlot} variant="outline" className="gap-2 rounded-xl">
+              <Plus className="w-4 h-4" />
+              {t('addSlot')}
+            </Button>
+          )}
+        </div>
       </motion.div>
 
-      {/* Location Selectors */}
-      <div className="grid md:grid-cols-2 gap-6 mb-8">
-        <motion.div
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.2 }}
-        >
-          <Card className="p-6">
-            <h3 className="font-bold mb-4">Lokasi 1</h3>
-            <Select value={location1Id} onValueChange={setLocation1Id}>
-              <SelectTrigger>
-                <SelectValue placeholder="Pilih lokasi dari riwayat" />
-              </SelectTrigger>
-              <SelectContent>
-                {mockAnalysisHistory.map((analysis) => (
-                  <SelectItem key={analysis.id} value={analysis.id}>
-                    {analysis.location} - Skor {analysis.score}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {location1 && (
-              <div className="mt-4">
-                <div className="aspect-video rounded-lg overflow-hidden mb-3">
-                  <MapContainer
-                    center={location1.coordinates as LatLngExpression}
-                    zoom={14}
-                    style={{ height: '100%', width: '100%' }}
-                    scrollWheelZoom={false}
-                  >
-                    <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                    <Marker position={location1.coordinates as LatLngExpression} />
-                    <Circle
-                      center={location1.coordinates as LatLngExpression}
-                      radius={location1.radius}
-                      pathOptions={{
-                        color: '#2E8B57',
-                        fillColor: '#2E8B57',
-                        fillOpacity: 0.1,
-                      }}
-                    />
-                  </MapContainer>
-                </div>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Jenis Usaha:</span>
-                    <Badge variant="outline">{location1.businessType}</Badge>
+      {/* Location Selectors Grid */}
+      <div className="flex gap-6 overflow-x-auto pb-4 custom-scrollbar lg:grid lg:overflow-visible mb-8" style={{ gridTemplateColumns: `repeat(${selectedIds.length}, 1fr)` }}>
+        {selectedIds.map((id, idx) => {
+          const analysis = analyses.find(a => a.id === id);
+          return (
+            <motion.div
+              key={idx}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 * idx }}
+              className="min-w-[300px]"
+            >
+              <Card className={`p-6 relative h-full flex flex-col ${winnerIdx === idx && selectedAnalyses.length > 1 ? 'border-secondary border-2 shadow-md' : ''}`}>
+                {winnerIdx === idx && selectedAnalyses.length > 1 && (
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-secondary text-white text-[10px] font-bold uppercase py-1 px-3 rounded-full flex items-center gap-1">
+                    <Trophy className="w-3 h-3" /> {t('mainRecommendation')}
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Radius:</span>
-                    <Badge variant="outline">{location1.radius}m</Badge>
-                  </div>
+                )}
+                
+                <div className="flex justify-between items-start mb-4">
+                  <h3 className="font-bold">{t('location')} {idx + 1}</h3>
+                  {selectedIds.length > 2 && (
+                    <Button variant="ghost" size="icon" onClick={() => removeSlot(idx)} className="h-6 w-6 text-muted-foreground hover:text-destructive">
+                      <XCircle className="w-4 h-4" />
+                    </Button>
+                  )}
                 </div>
-              </div>
-            )}
-            {!location1 && (
-              <div className="mt-4 text-center py-12 border-2 border-dashed rounded-lg">
-                <Plus className="w-12 h-12 text-muted-foreground mx-auto mb-2" />
-                <p className="text-sm text-muted-foreground">Pilih lokasi untuk dibandingkan</p>
-              </div>
-            )}
-          </Card>
-        </motion.div>
 
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.3 }}
-        >
-          <Card className="p-6">
-            <h3 className="font-bold mb-4">Lokasi 2</h3>
-            <Select value={location2Id} onValueChange={setLocation2Id}>
-              <SelectTrigger>
-                <SelectValue placeholder="Pilih lokasi dari riwayat" />
-              </SelectTrigger>
-              <SelectContent>
-                {mockAnalysisHistory.map((analysis) => (
-                  <SelectItem key={analysis.id} value={analysis.id}>
-                    {analysis.location} - Skor {analysis.score}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {location2 && (
-              <div className="mt-4">
-                <div className="aspect-video rounded-lg overflow-hidden mb-3">
-                  <MapContainer
-                    center={location2.coordinates as LatLngExpression}
-                    zoom={14}
-                    style={{ height: '100%', width: '100%' }}
-                    scrollWheelZoom={false}
-                  >
-                    <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                    <Marker position={location2.coordinates as LatLngExpression} />
-                    <Circle
-                      center={location2.coordinates as LatLngExpression}
-                      radius={location2.radius}
-                      pathOptions={{
-                        color: '#2E8B57',
-                        fillColor: '#2E8B57',
-                        fillOpacity: 0.1,
-                      }}
-                    />
-                  </MapContainer>
-                </div>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Jenis Usaha:</span>
-                    <Badge variant="outline">{location2.businessType}</Badge>
+                <Select value={id} onValueChange={(val) => handleSelectSlot(idx, val)}>
+                  <SelectTrigger className="rounded-xl">
+                    <SelectValue placeholder={t('selectLocationPlaceholder')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {analyses.length === 0 ? (
+                      <SelectItem value="__empty__" disabled>
+                        {language === 'id' ? 'Belum ada analisis' : 'No analyses yet'}
+                      </SelectItem>
+                    ) : analyses.map((a) => (
+                      <SelectItem key={a.id} value={a.id}>
+                        {a.location} — Skor {a.score}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                {analysis ? (
+                  <div className="mt-4 flex-1 flex flex-col">
+                    {/* Map — only render when valid coordinates exist */}
+                    {analysis.latitude && analysis.longitude && !(analysis.latitude === 0 && analysis.longitude === 0) ? (
+                      <div style={{ height: '180px' }} className="rounded-xl overflow-hidden mb-4 border border-slate-100 flex-shrink-0">
+                        <MapContainer
+                          key={`map-${analysis.id}`}
+                          center={[analysis.latitude, analysis.longitude] as LatLngExpression}
+                          zoom={14}
+                          style={{ height: '100%', width: '100%' }}
+                          scrollWheelZoom={false}
+                          zoomControl={false}
+                        >
+                          <TileLayer
+                            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+                            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                          />
+                          <Marker position={[analysis.latitude, analysis.longitude] as LatLngExpression} />
+                        </MapContainer>
+                      </div>
+                    ) : (
+                      <div style={{ height: '180px' }} className="rounded-xl mb-4 border border-slate-100 bg-slate-50 flex flex-col items-center justify-center text-muted-foreground flex-shrink-0">
+                        <MapPin className="w-8 h-8 text-slate-300 mb-2" />
+                        <p className="text-xs">{language === 'id' ? 'Koordinat tidak tersedia' : 'No coordinates available'}</p>
+                      </div>
+                    )}
+                    <div className="space-y-3 mt-auto">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">{t('score')}</span>
+                        <span className={`font-bold text-lg ${analysis.score >= 75 ? 'text-green-600' : 'text-primary'}`}>{analysis.score}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">{t('businessType')}</span>
+                        <Badge variant="outline" className="rounded-lg">{analysis.businessType}</Badge>
+                      </div>
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">{language === 'id' ? 'Risiko' : 'Risk'}</span>
+                        <Badge className={`capitalize border-0 ${
+                          analysis.riskLevel === 'rendah' ? 'bg-green-100 text-green-700' :
+                          analysis.riskLevel === 'sedang' ? 'bg-amber-100 text-amber-700' :
+                          'bg-red-100 text-red-700'
+                        }`}>{analysis.riskLevel}</Badge>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Radius:</span>
-                    <Badge variant="outline">{location2.radius}m</Badge>
+                ) : (
+                  <div className="mt-4 flex-1 flex flex-col items-center justify-center border-2 border-dashed rounded-xl py-12 text-muted-foreground">
+                    <Plus className="w-8 h-8 opacity-20 mb-2" />
+                    <p className="text-xs">{t('selectLocationPlaceholder')}</p>
                   </div>
-                </div>
-              </div>
-            )}
-            {!location2 && (
-              <div className="mt-4 text-center py-12 border-2 border-dashed rounded-lg">
-                <Plus className="w-12 h-12 text-muted-foreground mx-auto mb-2" />
-                <p className="text-sm text-muted-foreground">Pilih lokasi untuk dibandingkan</p>
-              </div>
-            )}
-          </Card>
-        </motion.div>
+                )}
+              </Card>
+            </motion.div>
+          );
+        })}
       </div>
 
-      {/* Comparison Results */}
-      {location1 && location2 && (
+      {/* Comparison Metrics Table */}
+      {selectedAnalyses.length >= 2 && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
         >
-          {/* Winner Announcement */}
-          {winner !== null && winner !== 0 && (
-            <Card className="p-6 mb-6 bg-gradient-to-r from-secondary/10 to-primary/10 border-2 border-secondary">
-              <div className="flex items-center justify-center gap-4">
-                <Trophy className="w-12 h-12 text-secondary" />
-                <div className="text-center">
-                  <p className="text-sm text-muted-foreground mb-1">Pemenang:</p>
-                  <h3 className="text-2xl font-bold">
-                    {winner === 1 ? location1.location : location2.location}
-                  </h3>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Dengan skor kelayakan{' '}
-                    <span className="font-bold text-secondary">
-                      {winner === 1 ? location1.score : location2.score}
-                    </span>
-                  </p>
-                </div>
-              </div>
-            </Card>
-          )}
-
-          {/* Metrics Comparison Table */}
-          <Card className="p-6">
-            <h3 className="font-bold mb-6 text-center">Perbandingan Detail</h3>
-
-            <div className="space-y-2">
-              <ComparisonMetric
-                label="Skor Kelayakan"
-                value1={location1.score}
-                value2={location2.score}
-                icon={TrendingUp}
-                format="number"
-              />
-              <ComparisonMetric
-                label="Jumlah Kompetitor"
-                value1={location1.competitors_count}
-                value2={location2.competitors_count}
-                icon={Users}
-                format="number"
-              />
-              <ComparisonMetric
-                label="Foot Traffic Index"
-                value1={location1.foot_traffic_index}
-                value2={location2.foot_traffic_index}
-                icon={MapPin}
-                format="number"
-              />
-              <ComparisonMetric
-                label="Estimasi Revenue"
-                value1={location1.estimated_revenue}
-                value2={location2.estimated_revenue}
-                icon={DollarSign}
-                format="currency"
-              />
-            </div>
+          <Card className="p-8 rounded-3xl overflow-x-auto shadow-sm">
+            <h3 className="text-xl font-bold mb-8 text-center text-primary">{t('comparisonMatrix')}</h3>
+            <table className="w-full text-center border-collapse">
+              <thead>
+                <tr className="border-b border-slate-100">
+                  <th className="py-4 font-bold text-slate-400 text-left w-64 uppercase text-[10px] tracking-wider">{t('analysisMetric')}</th>
+                  {selectedAnalyses.map((a, i) => (
+                    <th key={i} className={`py-4 px-6 min-w-[150px] ${winnerIdx === i ? 'text-secondary font-black' : 'text-foreground'}`}>
+                      {a.location}
+                      {winnerIdx === i && <Trophy className="w-4 h-4 mx-auto mt-1" />}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+                <tbody className="divide-y divide-slate-50">
+                <tr>
+                  <td className="py-6 text-left font-medium text-slate-600">{t('score')}</td>
+                  {selectedAnalyses.map((a, i) => (
+                    <td key={i} className={`py-6 px-6 text-2xl font-bold ${winnerIdx === i ? 'text-secondary' : 'text-slate-700'}`}>{a.score}</td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="py-6 text-left font-medium text-slate-600">{t('footTraffic')}</td>
+                  {selectedAnalyses.map((a, i) => (
+                    <td key={i} className="py-6 px-6 font-bold text-slate-700">{a.footTrafficIndex}/10</td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="py-6 text-left font-medium text-slate-600">{t('numCompetitors')}</td>
+                  {selectedAnalyses.map((a, i) => (
+                    <td key={i} className="py-6 px-6 font-bold text-slate-700">{a.competitorsCount}</td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="py-6 text-left font-medium text-slate-600">{t('estRevenue')}</td>
+                  {selectedAnalyses.map((a, i) => (
+                    <td key={i} className="py-6 px-6 font-bold text-secondary">{formatCurrency(a.estimatedRevenue)}</td>
+                  ))}
+                </tr>
+                <tr>
+                  <td className="py-6 text-left font-medium text-slate-600">{t('riskLevel')}</td>
+                  {selectedAnalyses.map((a, i) => (
+                    <td key={i} className="py-6 px-6">
+                      <Badge className={`capitalize ${
+                        a.riskLevel === 'rendah' ? 'bg-green-100 text-green-700' :
+                        a.riskLevel === 'sedang' ? 'bg-yellow-100 text-yellow-700' :
+                        'bg-red-100 text-red-700'
+                      } border-0 shadow-none`}>
+                        {a.riskLevel}
+                      </Badge>
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
           </Card>
-
-          {/* Pros & Cons */}
-          <div className="grid md:grid-cols-2 gap-6 mt-6">
-            <Card className="p-6">
-              <h4 className="font-bold mb-4 flex items-center gap-2">
-                <MapPin className="w-5 h-5 text-primary" />
-                {location1.location}
-              </h4>
-              <div className="mb-4">
-                <p className="text-sm font-medium text-green-600 mb-2">✓ Kelebihan:</p>
-                <ul className="space-y-1 text-sm">
-                  {location1.score >= 75 && <li>• Skor kelayakan sangat tinggi</li>}
-                  {location1.competitors_count < 10 && <li>• Kompetitor minimal</li>}
-                  {location1.foot_traffic_index >= 7 && <li>• Traffic tinggi</li>}
-                  {location1.risk_level === 'rendah' && <li>• Risiko rendah</li>}
-                </ul>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-red-600 mb-2">✗ Kekurangan:</p>
-                <ul className="space-y-1 text-sm">
-                  {location1.score < 60 && <li>• Skor kelayakan rendah</li>}
-                  {location1.competitors_count >= 15 && <li>• Kompetitor sangat banyak</li>}
-                  {location1.foot_traffic_index < 6 && <li>• Traffic rendah</li>}
-                  {location1.risk_level === 'tinggi' && <li>• Risiko tinggi</li>}
-                </ul>
-              </div>
-            </Card>
-
-            <Card className="p-6">
-              <h4 className="font-bold mb-4 flex items-center gap-2">
-                <MapPin className="w-5 h-5 text-primary" />
-                {location2.location}
-              </h4>
-              <div className="mb-4">
-                <p className="text-sm font-medium text-green-600 mb-2">✓ Kelebihan:</p>
-                <ul className="space-y-1 text-sm">
-                  {location2.score >= 75 && <li>• Skor kelayakan sangat tinggi</li>}
-                  {location2.competitors_count < 10 && <li>• Kompetitor minimal</li>}
-                  {location2.foot_traffic_index >= 7 && <li>• Traffic tinggi</li>}
-                  {location2.risk_level === 'rendah' && <li>• Risiko rendah</li>}
-                </ul>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-red-600 mb-2">✗ Kekurangan:</p>
-                <ul className="space-y-1 text-sm">
-                  {location2.score < 60 && <li>• Skor kelayakan rendah</li>}
-                  {location2.competitors_count >= 15 && <li>• Kompetitor sangat banyak</li>}
-                  {location2.foot_traffic_index < 6 && <li>• Traffic rendah</li>}
-                  {location2.risk_level === 'tinggi' && <li>• Risiko tinggi</li>}
-                </ul>
-              </div>
-            </Card>
-          </div>
-
-          {/* CTA */}
-          <div className="mt-6 text-center">
-            <Button size="lg" className="bg-secondary hover:bg-secondary/90" asChild>
-              <Link to="/app/analisis-baru">
-                Coba Lokasi Lain
-                <ArrowRight className="ml-2 w-5 h-5" />
-              </Link>
-            </Button>
-          </div>
         </motion.div>
       )}
     </div>

@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { motion } from 'motion/react';
-import { MapContainer, TileLayer, Marker, Circle, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents, Circle } from 'react-leaflet';
 import { LatLngExpression } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Search, MapPin, Loader2 } from 'lucide-react';
@@ -20,6 +20,7 @@ import { Slider } from '../components/ui/slider';
 import { useAuth } from '../context/AuthContext';
 import { analysisService } from '../api/services';
 import { toast } from 'sonner';
+import { useTranslation } from '../hooks/useTranslation';
 
 // Fix Leaflet default marker icon issue
 import L from 'leaflet';
@@ -34,6 +35,14 @@ let DefaultIcon = L.icon({
 });
 
 L.Marker.prototype.options.icon = DefaultIcon;
+
+const MapCenterHandler: React.FC<{ center: [number, number] }> = ({ center }) => {
+  const map = useMap();
+  useEffect(() => {
+    map.setView(center, 15);
+  }, [center, map]);
+  return null;
+};
 
 interface MapClickHandlerProps {
   onMapClick: (lat: number, lng: number) => void;
@@ -51,6 +60,7 @@ const MapClickHandler: React.FC<MapClickHandlerProps> = ({ onMapClick }) => {
 const NewAnalysis = () => {
   const navigate = useNavigate();
   const { user, updateQuota } = useAuth();
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
 
   // Default to Jakarta
@@ -77,36 +87,53 @@ const NewAnalysis = () => {
     setCenter([lat, lng]);
   };
 
-  const handleSearch = () => {
-    // Mock geocoding - in real app, use Google Places API
-    if (searchQuery) {
-      toast.success('Lokasi ditemukan!');
-      // For demo, just use Jakarta with slight variation
-      const randomLat = -6.2088 + (Math.random() - 0.5) * 0.1;
-      const randomLng = 106.8456 + (Math.random() - 0.5) * 0.1;
-      setSelectedPosition([randomLat, randomLng]);
-      setCenter([randomLat, randomLng]);
+  const handleSearch = async () => {
+    if (!searchQuery) return;
+    
+    setLoading(true);
+    try {
+      // Use Nominatim for free, real-time geocoding (no key required for MVP)
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}&limit=1&countrycodes=id&addressdetails=1`);
+      const data = await res.json();
+      
+      if (data && data.length > 0) {
+        const { lat, lon, display_name } = data[0];
+        const newLat = parseFloat(lat);
+        const newLon = parseFloat(lon);
+        
+        setSelectedPosition([newLat, newLon]);
+        setCenter([newLat, newLon]);
+        setSearchQuery(display_name);
+        toast.success(t('loading')); // Fallback common key
+      } else {
+        toast.error(t('notFound'));
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error(t('loading'));
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleAnalyze = async () => {
     if (!selectedPosition) {
-      toast.error('Pilih lokasi terlebih dahulu');
+      toast.error(t('selectLocationFirst'));
       return;
     }
 
     if (!businessType) {
-      toast.error('Pilih jenis usaha terlebih dahulu');
+      toast.error(t('selectBusinessFirst'));
       return;
     }
 
     if (!user) {
-      toast.error('Silakan login terlebih dahulu');
+      toast.error(t('loginFirst'));
       return;
     }
 
     if (user.quotaUsed >= user.quotaLimit) {
-      toast.error('Kuota analisis Anda sudah habis. Upgrade paket Anda.');
+      toast.error(t('quotaEmpty'));
       return;
     }
 
@@ -121,11 +148,17 @@ const NewAnalysis = () => {
       };
 
       const res = await analysisService.createAnalysis(payload);
-      updateQuota(user.quotaUsed + 1);
-      toast.success('Analisis berhasil!');
-      navigate(`/app/hasil/${res.id}`);
+      
+      if (res && res.data && res.data.id) {
+        updateQuota(user.quotaUsed + 1);
+        toast.success(t('analysisSuccess'));
+        navigate(`/app/hasil/${res.data.id}`);
+      } else {
+        throw new Error('Response data tidak lengkap dari server');
+      }
     } catch (e: any) {
-      toast.error(e.message || 'Gagal melakukan analisis');
+      console.error("Analysis Error:", e);
+      toast.error(e.message || t('loading'));
     } finally {
       setLoading(false);
     }
@@ -138,9 +171,9 @@ const NewAnalysis = () => {
         animate={{ opacity: 1, y: 0 }}
         className="mb-8"
       >
-        <h1 className="text-3xl font-bold text-primary mb-2">Analisis Lokasi Baru</h1>
+        <h1 className="text-3xl font-bold text-primary mb-2">{t('newAnalysisTitle')}</h1>
         <p className="text-muted-foreground">
-          Masukkan alamat atau pilih titik di peta untuk memulai analisis
+          {t('newAnalysisSubtitle')}
         </p>
       </motion.div>
 
@@ -153,15 +186,15 @@ const NewAnalysis = () => {
           className="lg:col-span-1"
         >
           <Card className="p-6 sticky top-6">
-            <h3 className="font-bold mb-6">Detail Analisis</h3>
+            <h3 className="font-bold mb-6">{t('analysisDetail')}</h3>
 
             {/* Search Input */}
             <div className="mb-6">
-              <Label htmlFor="search">Cari Alamat</Label>
+              <Label htmlFor="search">{t('searchAddress')}</Label>
               <div className="flex gap-2 mt-2">
                 <Input
                   id="search"
-                  placeholder="Contoh: Jl. Sudirman, Jakarta"
+                  placeholder={t('searchPlaceholder')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
@@ -171,16 +204,16 @@ const NewAnalysis = () => {
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground mt-2">
-                Atau klik langsung pada peta di sebelah kanan
+                {t('mapClickHint')}
               </p>
             </div>
 
             {/* Business Type */}
             <div className="mb-6">
-              <Label htmlFor="business-type">Jenis Usaha</Label>
+              <Label htmlFor="business-type">{t('businessType')}</Label>
               <Select value={businessType} onValueChange={setBusinessType}>
                 <SelectTrigger id="business-type" className="mt-2">
-                  <SelectValue placeholder="Pilih jenis usaha" />
+                  <SelectValue placeholder={t('chooseBusinessType')} />
                 </SelectTrigger>
                 <SelectContent>
                   {businessTypes.map((type) => (
@@ -194,7 +227,7 @@ const NewAnalysis = () => {
 
             {/* Radius Slider */}
             <div className="mb-6">
-              <Label htmlFor="radius">Radius Analisis: {radius[0]}m</Label>
+              <Label htmlFor="radius">{t('radiusAnalysis')}: {radius[0]}m</Label>
               <Slider
                 id="radius"
                 min={500}
@@ -216,7 +249,7 @@ const NewAnalysis = () => {
                 <div className="flex items-start gap-2">
                   <MapPin className="w-5 h-5 text-secondary flex-shrink-0 mt-0.5" />
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium">Lokasi Terpilih</p>
+                    <p className="text-sm font-medium">{t('selectedLocation')}</p>
                     <p className="text-xs text-muted-foreground mt-1">
                       {searchQuery || `${selectedPosition[0].toFixed(4)}, ${selectedPosition[1].toFixed(4)}`}
                     </p>
@@ -235,19 +268,17 @@ const NewAnalysis = () => {
               {loading ? (
                 <>
                   <Loader2 className="mr-2 w-5 h-5 animate-spin" />
-                  Menganalisis...
+                  {t('analyzing')}
                 </>
               ) : (
-                <>Mulai Analisis</>
+                <>{t('startAnalysis')}</>
               )}
             </Button>
 
             {/* Info */}
             <div className="mt-6 p-4 bg-muted rounded-lg">
               <p className="text-xs text-muted-foreground">
-                💡 <strong>Tips:</strong> Pilih lokasi yang spesifik untuk hasil analisis yang lebih
-                akurat. Sistem kami akan menganalisis 50+ faktor termasuk kompetitor, demografi,
-                traffic, dan proyeksi revenue.
+                💡 <strong>{t('tipsTitle')}</strong> {t('tipsDesc')}
               </p>
             </div>
           </Card>
@@ -271,6 +302,7 @@ const NewAnalysis = () => {
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
               />
+              <MapCenterHandler center={center} />
               <MapClickHandler onMapClick={handleMapClick} />
               {selectedPosition && (
                 <>

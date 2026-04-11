@@ -23,7 +23,7 @@ func SetupRoutes(r *gin.Engine, db *gorm.DB, redisClient *redis.Client) {
 	analysisService := services.NewAnalysisService(analysisRepo)
 
 	// Handlers
-	authHandler := handlers.NewAuthHandler(authService)
+	authHandler := handlers.NewAuthHandler(authService, analysisService, invoiceRepo)
 	paymentHandler := handlers.NewPaymentHandler(paymentService)
 	analysisHandler := handlers.NewAnalysisHandler(analysisService)
 
@@ -43,22 +43,22 @@ func SetupRoutes(r *gin.Engine, db *gorm.DB, redisClient *redis.Client) {
 		}
 
 		// Protected routes (require JWT)
-		protected := v1.Group("/")
+		protected := v1.Group("")
 		protected.Use(middlewares.AuthMiddleware())
 		{
-			// User
 			protected.GET("/user/me", authHandler.GetMe)
+			protected.POST("/user/manual-upgrade", authHandler.ManualUpgrade)
+			protected.PUT("/user/profile", authHandler.UpdateProfile)
+			protected.PUT("/user/password", authHandler.ChangePassword)
 
 			// Payment / Subscription
 			protected.POST("/subscribe", paymentHandler.CreateInvoice)
 
-			// Location Analysis with optional Rate Limiter
+			// Location Analysis
+			// Rate limiter is applied ONLY to POST (new analysis), not to GET (history/details)
 			analysis := protected.Group("/analysis")
-			if redisClient != nil {
-				analysis.Use(middlewares.RateLimiterMiddleware(redisClient))
-			}
 			{
-				analysis.POST("/", analysisHandler.Analyze)
+				analysis.POST("/", middlewares.RateLimiterMiddleware(analysisRepo), analysisHandler.Analyze)
 				analysis.GET("/history", analysisHandler.GetHistory)
 				analysis.GET("/:id", analysisHandler.GetByID)
 			}

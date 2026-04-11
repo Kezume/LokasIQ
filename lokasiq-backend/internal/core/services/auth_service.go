@@ -41,7 +41,7 @@ func (s *authService) Register(ctx context.Context, req *ports.RegisterRequest) 
 		Email:        req.Email,
 		PasswordHash: &hashedPassword,
 		FullName:     req.FullName,
-		Tier:         "Basic",
+		Tier:         "Free Trial",
 	}
 
 	if err := s.userRepo.Create(ctx, user); err != nil {
@@ -95,7 +95,7 @@ func (s *authService) LoginWithGoogle(ctx context.Context, code string) (string,
 		FullName:  userInfo.Name,
 		GoogleID:  &googleID,
 		AvatarURL: &avatarURL,
-		Tier:      "Basic",
+		Tier:      "Free Trial",
 	}
 
 	user, err := s.userRepo.FindOrCreateByGoogle(ctx, googleUser)
@@ -120,4 +120,30 @@ func (s *authService) GetMe(ctx context.Context, userID string) (*domain.User, e
 		return nil, errors.New("user tidak ditemukan")
 	}
 	return user, nil
+}
+
+func (s *authService) UpdateTier(ctx context.Context, userID, tier string) error {
+	return s.userRepo.UpdateTier(ctx, userID, tier)
+}
+
+func (s *authService) UpdateProfile(ctx context.Context, userID, fullName string) error {
+	return s.userRepo.UpdateProfile(ctx, userID, fullName)
+}
+
+func (s *authService) ChangePassword(ctx context.Context, userID, currentPassword, newPassword string) error {
+	user, err := s.userRepo.FindByID(ctx, userID)
+	if err != nil || user == nil {
+		return errors.New("user tidak ditemukan")
+	}
+	if user.PasswordHash == nil {
+		return errors.New("akun ini menggunakan Google login, tidak bisa ganti password di sini")
+	}
+	if !util.CheckPasswordHash(currentPassword, *user.PasswordHash) {
+		return errors.New("kata sandi saat ini tidak cocok")
+	}
+	newHash, err := util.HashPassword(newPassword)
+	if err != nil {
+		return err
+	}
+	return s.userRepo.UpdatePassword(ctx, userID, newHash)
 }

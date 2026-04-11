@@ -28,10 +28,12 @@ func NewPaymentService(invoiceRepo ports.InvoiceRepository, userRepo ports.UserR
 func (s *paymentService) CreateUpgradeInvoice(ctx context.Context, userID, newTier string) (*domain.Invoice, error) {
 	// Simple pricing logic
 	var amount float64
-	if newTier == "Pro" {
-		amount = 150000 // 150k IDR / month
+	if newTier == "Basic" {
+		amount = 99000
+	} else if newTier == "Pro" {
+		amount = 299000
 	} else if newTier == "Enterprise" {
-		amount = 500000 // 500k IDR / month
+		amount = 1499000
 	} else {
 		return nil, errors.New("invalid tier")
 	}
