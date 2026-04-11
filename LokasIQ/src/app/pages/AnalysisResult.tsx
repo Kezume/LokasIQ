@@ -2,36 +2,22 @@ import React, { useState } from 'react';
 import { useParams, Link } from 'react-router';
 import { motion } from 'motion/react';
 import {
-  MapPin,
-  TrendingUp,
-  Users,
-  DollarSign,
-  AlertTriangle,
-  FileDown,
-  Share2,
-  Bookmark,
-  GitCompare,
-  ChevronLeft,
-  Info,
-  CheckCircle,
-  XCircle,
-  Lightbulb,
-  Target,
+  MapPin, TrendingUp, Users, DollarSign, AlertTriangle, FileDown, Share2,
+  Bookmark, GitCompare, ChevronLeft, Info, CheckCircle, XCircle, Lightbulb,
+  Target, Star,
 } from 'lucide-react';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Progress } from '../components/ui/progress';
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
+  Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from '../components/ui/tooltip';
 import { analysisService } from '../api/services';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
 import { useTranslation } from '../hooks/useTranslation';
+import GoogleMapView, { Competitor } from '../components/GoogleMapView';
 
 const AnalysisResult = () => {
   const { id } = useParams();
@@ -40,6 +26,7 @@ const AnalysisResult = () => {
   const [saved, setSaved] = useState(false);
   const [analysis, setAnalysis] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [competitors, setCompetitors] = useState<any[]>([]);
 
   React.useEffect(() => {
     const fetchAnalysis = async () => {
@@ -51,6 +38,10 @@ const AnalysisResult = () => {
           try {
             if (typeof parsedAnalysis.key_insights === 'string') parsedAnalysis.key_insights = JSON.parse(parsedAnalysis.key_insights);
             if (typeof parsedAnalysis.alternative_businesses === 'string') parsedAnalysis.alternative_businesses = JSON.parse(parsedAnalysis.alternative_businesses);
+            if (typeof parsedAnalysis.competitors === 'string') {
+              const parsed = JSON.parse(parsedAnalysis.competitors);
+              setCompetitors(Array.isArray(parsed) ? parsed : []);
+            }
           } catch(e) {}
           setAnalysis(parsedAnalysis);
         }
@@ -373,6 +364,79 @@ const AnalysisResult = () => {
           </Card>
         </motion.div>
       </div>
+
+      {/* Competitor Map */}
+      {analysis.latitude && analysis.longitude && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.65 }}
+          className="mb-8"
+        >
+          <Card className="p-6 rounded-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center">
+                  <MapPin className="w-5 h-5 text-primary" />
+                </div>
+                <div>
+                  <h3 className="font-bold">{language === 'id' ? 'Peta Kompetitor' : 'Competitor Map'}</h3>
+                  <p className="text-xs text-muted-foreground">
+                    {competitors.length} {language === 'id' ? 'kompetitor ditemukan' : 'competitors found'}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1">
+                  <span className="w-3 h-3 rounded-full bg-green-500 inline-block"></span>
+                  {language === 'id' ? 'Lokasi Anda' : 'Your Location'}
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="w-3 h-3 rounded-full bg-red-500 inline-block"></span>
+                  {language === 'id' ? 'Kompetitor' : 'Competitor'}
+                </span>
+              </div>
+            </div>
+            <div style={{ height: '380px' }} className="rounded-xl overflow-hidden border border-slate-100">
+              <GoogleMapView
+                center={{ lat: analysis.latitude, lng: analysis.longitude }}
+                zoom={15}
+                radiusMeters={analysis.radius_meters || analysis.radius || 500}
+                height="380px"
+                competitors={competitors}
+                language={language}
+              />
+            </div>
+            {/* Competitor list below map */}
+            {competitors.length > 0 && (
+              <div className="mt-4 space-y-2">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                  {language === 'id' ? 'Daftar Kompetitor' : 'Competitor List'}
+                </p>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  {competitors.slice(0, 10).map((c, i) => (
+                    <div key={i} className="flex items-center gap-2 p-2.5 bg-slate-50 rounded-lg border border-slate-100">
+                      <div className="w-7 h-7 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0">
+                        <span className="text-xs font-bold text-red-600">{i + 1}</span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{c.name}</p>
+                        {c.vicinity && <p className="text-xs text-muted-foreground truncate">{c.vicinity}</p>}
+                      </div>
+                      {c.rating > 0 && (
+                        <span className="text-xs text-amber-600 font-medium flex items-center gap-0.5 flex-shrink-0">
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                          {c.rating.toFixed(1)}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </Card>
+        </motion.div>
+      )}
 
       <div className="grid lg:grid-cols-2 gap-6 mb-8">
         {/* Key Insights */}

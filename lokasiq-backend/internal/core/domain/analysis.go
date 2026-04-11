@@ -24,6 +24,7 @@ type Analysis struct {
 	RiskLevel             string    `gorm:"type:varchar(20)" json:"risk_level"`
 	KeyInsights           string    `gorm:"type:jsonb" json:"key_insights"`
 	AlternativeBusinesses string    `gorm:"type:jsonb" json:"alternative_businesses"`
+	Competitors           string    `gorm:"type:jsonb" json:"competitors"` // [{name, vicinity, lat, lng, rating}]
 	Strategy              string    `gorm:"type:text" json:"strategy"`
 	CreatedAt             time.Time `json:"created_at"`
 

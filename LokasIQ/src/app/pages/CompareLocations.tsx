@@ -1,28 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { MapContainer, TileLayer, Marker } from 'react-leaflet';
-import { LatLngExpression } from 'leaflet';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
-import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-
-// Fix Leaflet default marker icons broken by Vite bundler
-delete (L.Icon.Default.prototype as any)._getIconUrl;
-L.Icon.Default.mergeOptions({
-  iconUrl: markerIcon,
-  iconRetinaUrl: markerIcon2x,
-  shadowUrl: markerShadow,
-});
 import {
-  MapPin,
-  TrendingUp,
-  Users,
-  DollarSign,
-  Trophy,
-  Plus,
-  XCircle,
+  MapPin, TrendingUp, Users, DollarSign, Trophy, Plus, XCircle,
 } from 'lucide-react';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -30,15 +9,12 @@ import { Badge } from '../components/ui/badge';
 import { useAuth } from '../context/AuthContext';
 import { analysisService } from '../api/services';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '../components/ui/select';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { useTranslation } from '../hooks/useTranslation';
+import GoogleMapView from '../components/GoogleMapView';
 
 const CompareLocations = () => {
   const { user } = useAuth();
@@ -233,20 +209,12 @@ const CompareLocations = () => {
                     {/* Map — only render when valid coordinates exist */}
                     {analysis.latitude && analysis.longitude && !(analysis.latitude === 0 && analysis.longitude === 0) ? (
                       <div style={{ height: '180px' }} className="rounded-xl overflow-hidden mb-4 border border-slate-100 flex-shrink-0">
-                        <MapContainer
-                          key={`map-${analysis.id}`}
-                          center={[analysis.latitude, analysis.longitude] as LatLngExpression}
+                        <GoogleMapView
+                          center={{ lat: analysis.latitude, lng: analysis.longitude }}
                           zoom={14}
-                          style={{ height: '100%', width: '100%' }}
-                          scrollWheelZoom={false}
-                          zoomControl={false}
-                        >
-                          <TileLayer
-                            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                          />
-                          <Marker position={[analysis.latitude, analysis.longitude] as LatLngExpression} />
-                        </MapContainer>
+                          height="180px"
+                          language={language}
+                        />
                       </div>
                     ) : (
                       <div style={{ height: '180px' }} className="rounded-xl mb-4 border border-slate-100 bg-slate-50 flex flex-col items-center justify-center text-muted-foreground flex-shrink-0">

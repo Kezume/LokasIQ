@@ -47,7 +47,7 @@ func (r *postgresAnalysisRepository) FindByUserID(ctx context.Context, userID st
 		SELECT
 			id, user_id, business_type, location_name, radius_meters, score, recommendation,
 			competitors_count, foot_traffic_index, estimated_revenue, risk_level,
-			key_insights, alternative_businesses, strategy, created_at,
+			key_insights, alternative_businesses, competitors, strategy, created_at,
 			ST_Y(location::geometry) AS lat,
 			ST_X(location::geometry) AS lng
 		FROM analyses
@@ -79,7 +79,7 @@ func (r *postgresAnalysisRepository) FindByID(ctx context.Context, id string) (*
 		SELECT
 			id, user_id, business_type, location_name, radius_meters, score, recommendation,
 			competitors_count, foot_traffic_index, estimated_revenue, risk_level,
-			key_insights, alternative_businesses, strategy, created_at,
+			key_insights, alternative_businesses, competitors, strategy, created_at,
 			ST_Y(location::geometry) AS lat,
 			ST_X(location::geometry) AS lng
 		FROM analyses

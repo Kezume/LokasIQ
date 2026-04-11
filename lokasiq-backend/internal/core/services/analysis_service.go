@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"time"
@@ -22,16 +23,21 @@ func NewAnalysisService(analysisRepo ports.AnalysisRepository) ports.AnalysisSer
 }
 
 func (s *analysisService) AnalyzeLocation(ctx context.Context, userID, tier, businessType string, lat, lng float64, radius int) (*domain.Analysis, error) {
-	// Call Google Places API to mock getting competitors
-	competitorsCount, err := gmaps.FetchCompetitors(ctx, businessType, lat, lng, radius)
+	// Call Google Places API to get nearby competitors with details
+	nearbyResult, err := gmaps.FetchNearbyPlaces(ctx, businessType, lat, lng, radius)
 	if err != nil {
 		return nil, err
 	}
 
-	// Simple mock algorithm matching frontend
+	competitorsCount := nearbyResult.Count
+
+	// Score: starts at 100, each competitor reduces score
 	score := 100 - (competitorsCount * 5)
 	if score < 40 {
-		score = 40 + competitorsCount // random baseline
+		score = 40
+	}
+	if score > 98 {
+		score = 98
 	}
 
 	var recommendation, riskLevel string
@@ -46,13 +52,44 @@ func (s *analysisService) AnalyzeLocation(ctx context.Context, userID, tier, bus
 		riskLevel = "tinggi"
 	}
 
-	traffic := 7.5
-	revenue := 35000000.0
+	traffic := 5.0 + float64(competitorsCount)*0.3
+	if traffic > 9.5 {
+		traffic = 9.5
+	}
+	revenue := 25000000.0 + float64(score)*500000
 
-	// Tiered Recommendation (Alternative Businesses) Count
-	// Free: 1, Basic: 3, Pro: 5, Enterprise: 10
+	// Build real key insights from actual nearby places data
+	var insights []string
+	if competitorsCount == 0 {
+		insights = append(insights, "Tidak ada kompetitor langsung di radius ini — peluang besar!")
+	} else if competitorsCount <= 3 {
+		insights = append(insights, fmt.Sprintf("Hanya %d kompetitor terdekat — persaingan rendah", competitorsCount))
+	} else {
+		insights = append(insights, fmt.Sprintf("%d kompetitor teridentifikasi dalam radius %dm", competitorsCount, radius))
+	}
+
+	// Add top competitor names from real GMaps data
+	topN := 3
+	if len(nearbyResult.Places) < topN {
+		topN = len(nearbyResult.Places)
+	}
+	for i := 0; i < topN; i++ {
+		p := nearbyResult.Places[i]
+		if p.Rating > 0 {
+			insights = append(insights, fmt.Sprintf("Kompetitor: %s (rating %.1f⭐)", p.Name, p.Rating))
+		} else {
+			insights = append(insights, fmt.Sprintf("Kompetitor terdekat: %s", p.Name))
+		}
+	}
+
+	if len(insights) == 0 {
+		insights = append(insights, "Aksesibilitas lokasi baik", "Potensi pertumbuhan positif")
+	}
+	insightsJSON, _ := json.Marshal(insights)
+
+	// Tiered alternative business recommendations count
 	recCount := 1
-	switch strings.ToLower(tier) {
+	switch strings.ToLower(strings.TrimSpace(tier)) {
 	case "pro":
 		recCount = 5
 	case "basic", "basic plan":
@@ -64,29 +101,52 @@ func (s *analysisService) AnalyzeLocation(ctx context.Context, userID, tier, bus
 	}
 
 	allRecs := []string{
-		"Coffeeshop Premium",
-		"Minimarket",
-		"Laundry Self-Service",
-		"Apotek 24 Jam",
-		"Bengkel Motor",
-		"Restoran Cepat Saji",
-		"Pet Shop",
-		"Barbershop",
-		"Gym & Fitness Center",
-		"Toko Alat Tulis",
+		"Coffeeshop Premium", "Minimarket", "Laundry Self-Service",
+		"Apotek 24 Jam", "Bengkel Motor", "Restoran Cepat Saji",
+		"Pet Shop", "Barbershop", "Gym & Fitness Center", "Toko Alat Tulis",
 	}
-
-	// Filter based on tier
-	selectedRecs := allRecs[:recCount]
-	recsJSON, _ := json.Marshal(selectedRecs)
+	if recCount > len(allRecs) {
+		recCount = len(allRecs)
+	}
+	recsJSON, _ := json.Marshal(allRecs[:recCount])
 
 	userUUID, _ := uuid.Parse(userID)
+
+	// Serialize full competitor details for frontend map markers
+	type competitorEntry struct {
+		Name     string  `json:"name"`
+		Vicinity string  `json:"vicinity"`
+		Lat      float64 `json:"lat"`
+		Lng      float64 `json:"lng"`
+		Rating   float64 `json:"rating"`
+	}
+	var competitorList []competitorEntry
+	for _, p := range nearbyResult.Places {
+		if p.Lat == 0 && p.Lng == 0 {
+			continue
+		}
+		competitorList = append(competitorList, competitorEntry{
+			Name: p.Name, Vicinity: p.Vicinity,
+			Lat: p.Lat, Lng: p.Lng, Rating: p.Rating,
+		})
+	}
+	if competitorList == nil {
+		competitorList = []competitorEntry{}
+	}
+	competitorsJSON, _ := json.Marshal(competitorList)
+
+	// Use first competitor vicinity as location name if available
+	locationName := businessType + " — Analisis Lokasi"
+	if len(nearbyResult.Places) > 0 && nearbyResult.Places[0].Vicinity != "" {
+		locationName = businessType + " di " + nearbyResult.Places[0].Vicinity
+	}
+
 	analysis := &domain.Analysis{
 		UserID:                userUUID,
 		BusinessType:          businessType,
 		Latitude:              lat,
 		Longitude:             lng,
-		LocationName:          businessType + " Region Analysis", 
+		LocationName:          locationName,
 		RadiusMeters:          radius,
 		Score:                 score,
 		Recommendation:        recommendation,
@@ -94,9 +154,10 @@ func (s *analysisService) AnalyzeLocation(ctx context.Context, userID, tier, bus
 		FootTrafficIndex:      traffic,
 		EstimatedRevenue:      revenue,
 		RiskLevel:             riskLevel,
-		KeyInsights:           `["Aksesibilitas lokasi baik", "Kompetitor cukup kompetitif", "Potensi pertumbuhan positif"]`, 
+		KeyInsights:           string(insightsJSON),
 		AlternativeBusinesses: string(recsJSON),
-		Strategy:              "Fokus pada diferensiasi produk dan pelayanan excellence.",
+		Competitors:           string(competitorsJSON),
+		Strategy:              "Fokus pada diferensiasi produk dan pelayanan excellence untuk unggul dari kompetitor.",
 	}
 
 	err = s.analysisRepo.Create(ctx, analysis)
